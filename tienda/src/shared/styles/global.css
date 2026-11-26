@@ -1048,3 +1048,20 @@ img { display: block; max-width: 100%; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Custom Image Slide Overrides (WYSIWYG con el Editor SVA) */
+.hero__slide--custom-img .hero__img {
+  opacity: 0.92;
+  object-fit: cover;
+}
+.hero__slide--custom-img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(11, 15, 25, 0.90) 0%, rgba(11, 15, 25, 0.65) 50%, rgba(11, 15, 25, 0.20) 100%);
+  z-index: 1;
+  pointer-events: none;
+}
+.hero__content--full {
+  max-width: 640px;
+}
