@@ -30,6 +30,9 @@ export interface StoreProductSummary {
   readonly category_name: string;
   readonly brand: string | null;
   readonly compatibility_or_model: string | null;
+  readonly talla: string | null;
+  readonly color: string | null;
+  readonly has_variants: boolean;
   readonly short_description: string | null;
   readonly price: number;
   readonly compare_at_price: number | null;

@@ -297,13 +297,32 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
       variants = [];
     }
 
+    // Si no existen filas en producto_variantes pero el producto tiene talla o color registrado
+    if (variants.length === 0 && (row.talla || row.color)) {
+      const tallas = row.talla ? row.talla.split(',').map((t) => t.trim()).filter(Boolean) : [''];
+      const colores = row.color ? row.color.split(',').map((c) => c.trim()).filter(Boolean) : [''];
+      let synthId = 1;
+      for (const col of colores) {
+        for (const tal of tallas) {
+          variants.push({
+            variant_id: synthId++,
+            talla: tal,
+            color: col,
+            stock: Number(row.stock_actual),
+            sku: row.codigo,
+            price: null,
+          });
+        }
+      }
+    }
+
     const specs: Record<string, string> = {
       Código: row.codigo,
-      Categoría: row.categoria_nombre ?? 'Tecnología',
+      Categoría: row.categoria_nombre ?? 'General',
     };
-    if (row.color) specs['Marca / Acabado'] = row.color;
-    if (row.talla) specs['Modelo / Especificación'] = row.talla;
-    specs['Garantía'] = 'Respaldo directo PC TRONIC';
+    if (row.color) specs['Color / Colores'] = row.color;
+    if (row.talla) specs['Talla / Medida'] = row.talla;
+    specs['Garantía'] = 'Garantía oficial PC TRONIC';
 
     const images = summary.thumbnail_url
       ? [
@@ -413,6 +432,10 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
     const soldCount = Number(r.sold_count ?? 0);
     const inStock = stock > 0;
     const isFeatured = soldCount > 0 || inStock;
+    const hasVariants = Boolean(
+      (r.talla && r.talla.trim().length > 0) ||
+      (r.color && r.color.trim().length > 0)
+    );
 
     return {
       product_id: Number(r.id),
@@ -423,6 +446,9 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
       category_name: r.categoria_nombre ?? 'General',
       brand: r.color || null,
       compatibility_or_model: r.talla || null,
+      talla: r.talla ? r.talla.trim() : null,
+      color: r.color ? r.color.trim() : null,
+      has_variants: hasVariants,
       short_description: r.descripcion ? r.descripcion.slice(0, 140) : r.talla || null,
       price: cfg ? this.calculateStorePrice(Number(r.precio_usd), cfg) : Number(r.precio_usd),
       compare_at_price: null,

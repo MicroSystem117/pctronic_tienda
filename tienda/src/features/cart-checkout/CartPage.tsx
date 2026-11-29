@@ -46,12 +46,12 @@ export function CartPage() {
             </div>
 
             <div style={{ display: 'grid', gap: 12 }}>
-              {lines.map(({ product, quantity, selected }) => (
-                <div key={product.product_id} className="drawer-line" style={{ gridTemplateColumns: 'auto 72px 1fr auto' }}>
+              {lines.map(({ lineId, product, quantity, selected, variant, selectedTalla, selectedColor }) => (
+                <div key={lineId} className="drawer-line" style={{ gridTemplateColumns: 'auto 72px 1fr auto' }}>
                   <input
                     type="checkbox"
                     checked={selected}
-                    onChange={() => toggleSelected(product.product_id)}
+                    onChange={() => toggleSelected(lineId)}
                     aria-label={`Seleccionar ${product.name}`}
                   />
                   <img
@@ -64,20 +64,36 @@ export function CartPage() {
                     <Link to={`/producto/${encodeURIComponent(product.slug)}`} style={{ fontWeight: 700, fontSize: '0.92rem' }}>
                       {product.name}
                     </Link>
-                    <div className="mono muted" style={{ fontSize: '0.75rem' }}>{product.sku}</div>
+                    <div className="mono muted" style={{ fontSize: '0.75rem' }}>{variant?.sku || product.sku}</div>
+                    {(selectedTalla || selectedColor || variant) && (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0', fontSize: '0.75rem' }}>
+                        {(selectedTalla || variant?.talla) && (
+                          <span style={{ background: 'var(--color-bg-page)', border: '1px solid var(--color-border)', padding: '2px 8px', borderRadius: 4, color: 'var(--color-text-muted)' }}>
+                            Talla: {selectedTalla || variant?.talla}
+                          </span>
+                        )}
+                        {(selectedColor || variant?.color) && (
+                          <span style={{ background: 'var(--color-bg-page)', border: '1px solid var(--color-border)', padding: '2px 8px', borderRadius: 4, color: 'var(--color-text-muted)' }}>
+                            Color: {selectedColor || variant?.color}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
                       <div className="qty">
-                        <button type="button" onClick={() => updateQty(product.product_id, quantity - 1)}>−</button>
+                        <button type="button" onClick={() => updateQty(lineId, quantity - 1)}>−</button>
                         <span>{quantity}</span>
-                        <button type="button" onClick={() => updateQty(product.product_id, quantity + 1)}>+</button>
+                        <button type="button" onClick={() => updateQty(lineId, quantity + 1)}>+</button>
                       </div>
-                      <button type="button" className="btn btn--outline btn--sm" onClick={() => remove(product.product_id)} aria-label="Eliminar">
+                      <button type="button" className="btn btn--outline btn--sm" onClick={() => remove(lineId)} aria-label="Eliminar">
                         <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <strong className="tabular-nums">{money(product.price * quantity, product.currency)}</strong>
+                    <strong className="tabular-nums">
+                      {money((variant?.price && variant.price > 0 ? variant.price : product.price) * quantity, product.currency)}
+                    </strong>
                   </div>
                 </div>
               ))}

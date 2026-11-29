@@ -218,6 +218,7 @@ export function CheckoutPage() {
       ...(receiptData ? { payment_receipt_data: receiptData } : {}),
       items: selectedLines.map((l) => ({
         product_id: l.product.product_id,
+        variant_id: l.variant?.variant_id ?? null,
         quantity: l.quantity,
       })),
     };
@@ -367,13 +368,19 @@ export function CheckoutPage() {
             </h2>
 
             <div style={{ display: 'grid', gap: 10 }}>
-              {selectedLines.map(({ product, quantity }) => (
-                <div key={product.product_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottom: '1px solid var(--color-border)' }}>
+              {selectedLines.map(({ lineId, product, quantity, variant, selectedTalla, selectedColor }) => (
+                <div key={lineId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottom: '1px solid var(--color-border)' }}>
                   <div>
                     <strong style={{ fontSize: '0.9rem' }}>{product.name}</strong>
-                    <div className="mono muted" style={{ fontSize: '0.75rem' }}>{product.sku} · Cant: {quantity}</div>
+                    <div className="mono muted" style={{ fontSize: '0.75rem' }}>
+                      {variant?.sku || product.sku} · Cant: {quantity}
+                      {(selectedTalla || variant?.talla) ? ` · Talla: ${selectedTalla || variant?.talla}` : ''}
+                      {(selectedColor || variant?.color) ? ` · Color: ${selectedColor || variant?.color}` : ''}
+                    </div>
                   </div>
-                  <strong className="tabular-nums">{money(product.price * quantity, product.currency)}</strong>
+                  <strong className="tabular-nums">
+                    {money((variant?.price && variant.price > 0 ? variant.price : product.price) * quantity, product.currency)}
+                  </strong>
                 </div>
               ))}
             </div>

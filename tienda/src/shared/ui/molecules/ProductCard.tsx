@@ -1,4 +1,4 @@
-import { Heart, ShoppingCart, Star, Zap } from 'lucide-react';
+import { Heart, Palette, Ruler, ShoppingCart, Star, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { resolveMediaUrl, useStoreSettings } from '../../api/client';
 import type { StoreProductSummary } from '../../api/contracts';
@@ -56,14 +56,30 @@ export function ProductCard({ product }: { product: StoreProductSummary }) {
       <div className="prod-card__body">
         <span className="prod-card__meta">
           {product.sku}
-          {product.brand ? ` · ${product.brand}` : ''}
+          {product.brand && product.brand !== product.color ? ` · ${product.brand}` : ''}
         </span>
         <h3 className="prod-card__title">
           <Link to={`/producto/${encodeURIComponent(product.slug)}`}>{product.name}</Link>
         </h3>
-        {(product.compatibility_or_model || product.short_description) && (
+
+        {(product.talla || product.color) && (
+          <div className="prod-card__variants-summary" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '4px 0 6px' }}>
+            {product.talla && (
+              <span className="prod-card__pill" title={`Tallas: ${product.talla}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem', background: 'var(--color-bg-page)', border: '1px solid var(--color-border)', padding: '2px 6px', borderRadius: 4, color: 'var(--color-text-muted)' }}>
+                <Ruler size={11} style={{ color: 'var(--color-brand-primary)' }} /> Talla: {product.talla}
+              </span>
+            )}
+            {product.color && (
+              <span className="prod-card__pill" title={`Colores: ${product.color}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem', background: 'var(--color-bg-page)', border: '1px solid var(--color-border)', padding: '2px 6px', borderRadius: 4, color: 'var(--color-text-muted)' }}>
+                <Palette size={11} style={{ color: '#ef4444' }} /> {product.color}
+              </span>
+            )}
+          </div>
+        )}
+
+        {product.short_description && product.short_description !== product.talla && (
           <span className="prod-card__sub">
-            {product.compatibility_or_model || product.short_description}
+            {product.short_description}
           </span>
         )}
         <div className="prod-card__rating">
