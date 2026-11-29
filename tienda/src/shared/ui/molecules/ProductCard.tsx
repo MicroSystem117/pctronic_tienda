@@ -50,7 +50,7 @@ export function ProductCard({ product }: { product: StoreProductSummary }) {
         >
           <Heart size={15} fill={wished ? 'currentColor' : 'none'} />
         </button>
-        <Link to={`/producto/${encodeURIComponent(product.slug)}`} style={{ width: '100%', height: '100%' }}>
+        <Link to={`/producto/${encodeURIComponent(product.slug)}`} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <img src={imgSrc} alt={product.name} loading="lazy" decoding="async" />
         </Link>
         <span className={`prod-card__stock ${!product.in_stock ? 'is-out' : low ? 'is-low' : ''}`}>

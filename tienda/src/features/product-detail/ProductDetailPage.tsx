@@ -230,20 +230,19 @@ export function ProductDetailPage() {
 
         <div className="pdp-grid">
           {/* Galería Interactiva con Miniaturas */}
-          <div className="pdp-media" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 12, background: 'var(--color-surface, #fff)', border: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 340 }}>
+          <div className="pdp-media">
+            <div className="pdp-media__main">
               <img
                 src={currentImgUrl}
                 alt={product.name}
-                style={{ width: '100%', maxHeight: 420, objectFit: 'contain', transition: 'transform 0.25s ease' }}
               />
-              <span className={`prod-card__stock ${!available ? 'is-out' : activeStock <= 5 ? 'is-low' : ''}`} style={{ position: 'absolute', top: 12, right: 12 }}>
+              <span className={`prod-card__stock ${!available ? 'is-out' : activeStock <= 5 ? 'is-low' : ''}`} style={{ position: 'absolute', top: 12, right: 12, left: 'auto', bottom: 'auto' }}>
                 {available ? `Stock: ${activeStock}` : 'Agotado'}
               </span>
             </div>
 
             {galleryImages.length > 1 && (
-              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 0' }}>
+              <div className="pdp-media__thumbs">
                 {galleryImages.map((img, idx) => {
                   const thumb = resolveMediaUrl(img.image_url, product.category_name);
                   const isSelected = activeImgIndex === idx;
@@ -252,20 +251,10 @@ export function ProductDetailPage() {
                       key={img.product_image_id || idx}
                       type="button"
                       onClick={() => setActiveImgIndex(idx)}
-                      style={{
-                        width: 60,
-                        height: 60,
-                        borderRadius: 8,
-                        border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-border)',
-                        padding: 2,
-                        background: '#fff',
-                        cursor: 'pointer',
-                        overflow: 'hidden',
-                        opacity: isSelected ? 1 : 0.65,
-                        transition: 'all 0.15s ease',
-                      }}
+                      className={`pdp-media__thumb ${isSelected ? 'is-active' : ''}`}
+                      aria-label={`Ver foto ${idx + 1}`}
                     >
-                      <img src={thumb} alt={img.image_alt || product.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      <img src={thumb} alt={img.image_alt || product.name} />
                     </button>
                   );
                 })}

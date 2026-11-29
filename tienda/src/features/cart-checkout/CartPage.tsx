@@ -47,7 +47,7 @@ export function CartPage() {
 
             <div style={{ display: 'grid', gap: 12 }}>
               {lines.map(({ lineId, product, quantity, selected, variant, selectedTalla, selectedColor }) => (
-                <div key={lineId} className="drawer-line" style={{ gridTemplateColumns: 'auto 72px 1fr auto' }}>
+                <div key={lineId} className="drawer-line" style={{ gridTemplateColumns: 'auto 68px 1fr auto' }}>
                   <input
                     type="checkbox"
                     checked={selected}
@@ -58,7 +58,7 @@ export function CartPage() {
                     src={resolveMediaUrl(product.thumbnail_url, product.category_name)}
                     alt={product.name}
                     className="drawer-line__img"
-                    style={{ width: 72, height: 56 }}
+                    style={{ width: 68, height: 68 }}
                   />
                   <div>
                     <Link to={`/producto/${encodeURIComponent(product.slug)}`} style={{ fontWeight: 700, fontSize: '0.92rem' }}>
