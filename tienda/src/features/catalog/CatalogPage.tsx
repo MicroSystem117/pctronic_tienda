@@ -1,4 +1,5 @@
-import { TrendingUp } from 'lucide-react';
+import { useMemo } from 'react';
+import { Palette, Ruler, TrendingUp, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCategories, useProducts, useTrendingSearches } from '../../shared/api/client';
 import { ProductCard, ProductSkeleton } from '../../shared/ui/molecules/ProductCard';
@@ -18,13 +19,15 @@ export function CatalogPage() {
   const q = params.get('q') ?? '';
   const sort = params.get('sort') ?? 'popular';
   const inStockOnly = params.get('in_stock') === 'true';
+  const selectedTalla = params.get('talla') ?? '';
+  const selectedColor = params.get('color') ?? '';
 
   const qs = new URLSearchParams();
   if (categoria) qs.set('category_slug', categoria);
   if (q) qs.set('q', q);
   if (inStockOnly) qs.set('in_stock', 'true');
   qs.set('sort', sort);
-  qs.set('page_size', '24');
+  qs.set('page_size', '48');
 
   const categories = useCategories();
   const products = useProducts(`?${qs.toString()}`);
@@ -37,23 +40,61 @@ export function CatalogPage() {
     setParams(next, { replace: true });
   };
 
-  const items = products.isFallback
-    ? products.data
-        .filter(
-          (p) =>
-            (!categoria || categories.data.find((c) => c.slug === categoria)?.category_id === p.category_id) &&
-            (!inStockOnly || p.in_stock) &&
-            (!q || `${p.name} ${p.sku} ${p.brand ?? ''} ${p.compatibility_or_model ?? ''}`.toLowerCase().includes(q.toLowerCase())),
-        )
-        .sort((a, b) => {
-          if (sort === 'bestsellers') return b.sold_count - a.sold_count;
-          if (sort === 'most_searched') return b.search_count - a.search_count;
-          if (sort === 'price_asc') return a.price - b.price;
-          if (sort === 'price_desc') return b.price - a.price;
-          if (sort === 'newest') return b.product_id - a.product_id;
-          return b.popularity_score - a.popularity_score;
-        })
-    : products.data;
+  // Extraer tallas y colores únicos disponibles de los productos cargados
+  const { allTallas, allColores } = useMemo(() => {
+    const tSet = new Set<string>();
+    const cSet = new Set<string>();
+
+    products.data.forEach((p) => {
+      if (p.talla) {
+        p.talla.split(',').forEach((t) => {
+          const clean = t.trim();
+          if (clean) tSet.add(clean);
+        });
+      }
+      if (p.color) {
+        p.color.split(',').forEach((c) => {
+          const clean = c.trim();
+          if (clean) cSet.add(clean);
+        });
+      }
+    });
+
+    return {
+      allTallas: Array.from(tSet).sort(),
+      allColores: Array.from(cSet).sort(),
+    };
+  }, [products.data]);
+
+  // Filtrado reactivo en cliente (incluyendo talla y color)
+  const items = useMemo(() => {
+    let list = products.data;
+
+    if (products.isFallback) {
+      list = list.filter(
+        (p) =>
+          (!categoria || categories.data.find((c) => c.slug === categoria)?.category_id === p.category_id) &&
+          (!inStockOnly || p.in_stock) &&
+          (!q || `${p.name} ${p.sku} ${p.brand ?? ''} ${p.compatibility_or_model ?? ''}`.toLowerCase().includes(q.toLowerCase())),
+      );
+    }
+
+    if (selectedTalla) {
+      list = list.filter((p) =>
+        p.talla?.toLowerCase().includes(selectedTalla.toLowerCase()),
+      );
+    }
+
+    if (selectedColor) {
+      list = list.filter((p) =>
+        p.color?.toLowerCase().includes(selectedColor.toLowerCase()),
+      );
+    }
+
+    return list;
+  }, [products.data, products.isFallback, categoria, inStockOnly, q, categories.data, selectedTalla, selectedColor]);
+
+  const hasActiveFilters = Boolean(categoria || q || inStockOnly || selectedTalla || selectedColor);
 
   return (
     <section className="section section--page">
@@ -64,7 +105,7 @@ export function CatalogPage() {
         <form className="filters" role="search" onSubmit={(e) => e.preventDefault()}>
           <input
             type="search"
-            placeholder="Buscar por nombre, SKU, marca o modelo..."
+            placeholder="Buscar por nombre, SKU, marca, talla o color..."
             value={q}
             onChange={(e) => update('q', e.target.value)}
             aria-label="Buscar en el catálogo"
@@ -84,15 +125,78 @@ export function CatalogPage() {
               ))}
             </select>
           </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={inStockOnly}
-              onChange={(e) => update('in_stock', e.target.checked ? 'true' : '')}
-              style={{ width: 'auto' }}
-            />
-            Mostrar solo productos disponibles en stock
-          </label>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(e) => update('in_stock', e.target.checked ? 'true' : '')}
+                style={{ width: 'auto' }}
+              />
+              Mostrar solo productos disponibles en stock
+            </label>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => setParams({}, { replace: true })}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <X size={14} /> Limpiar filtros
+              </button>
+            )}
+          </div>
+
+          {/* Filtros de Talla y Color */}
+          {(allTallas.length > 0 || allColores.length > 0) && (
+            <div style={{ paddingTop: 10, borderTop: '1px solid var(--color-border)', display: 'grid', gap: 8 }}>
+              {allTallas.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Ruler size={13} style={{ color: 'var(--color-brand-primary)' }} /> Tallas:
+                  </span>
+                  {allTallas.map((t) => {
+                    const isSelected = selectedTalla.toLowerCase() === t.toLowerCase();
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => update('talla', isSelected ? '' : t)}
+                        className={`chip ${isSelected ? 'is-active' : ''}`}
+                        style={{ padding: '3px 10px', fontSize: '0.78rem' }}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {allColores.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Palette size={13} style={{ color: '#ef4444' }} /> Colores:
+                  </span>
+                  {allColores.map((c) => {
+                    const isSelected = selectedColor.toLowerCase() === c.toLowerCase();
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => update('color', isSelected ? '' : c)}
+                        className={`chip ${isSelected ? 'is-active' : ''}`}
+                        style={{ padding: '3px 10px', fontSize: '0.78rem' }}
+                      >
+                        {c}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </form>
 
         {trending.data.length > 0 && (

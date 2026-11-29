@@ -1,19 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   Heart,
+  Loader2,
   Menu,
   PackageSearch,
   Search,
   ShieldCheck,
   ShoppingCart,
   User,
+  X,
 } from 'lucide-react';
-import { useCategories, useStoreSettings } from '../../api/client';
+import { resolveMediaUrl, storeApi, useCategories, useStoreSettings } from '../../api/client';
+import type { StoreProductSummary } from '../../api/contracts';
 import { useCustomerAuth } from '../../auth/CustomerAuthContext';
 import { useCart } from '../../cart/CartContext';
 import { useWishlist } from '../../cart/WishlistContext';
+import { money } from '../molecules/ProductCard';
 import { PcTronicLogo } from '../atoms/PcTronicLogo';
 
 export function SiteHeader() {
@@ -26,11 +30,64 @@ export function SiteHeader() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [catsOpen, setCatsOpen] = useState(false);
+  const [liveResults, setLiveResults] = useState<readonly StoreProductSummary[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  const searchContainerRef = useRef<HTMLFormElement>(null);
+
+  // Debounced live search
+  useEffect(() => {
+    const q = searchTerm.trim();
+    if (q.length < 2) {
+      setLiveResults([]);
+      setIsSearching(false);
+      setShowDropdown(false);
+      return;
+    }
+
+    setIsSearching(true);
+    setShowDropdown(true);
+
+    const timer = setTimeout(() => {
+      storeApi
+        .products(`?q=${encodeURIComponent(q)}&page_size=6`)
+        .then((res) => {
+          setLiveResults(res.items);
+        })
+        .catch(() => {
+          setLiveResults([]);
+        })
+        .finally(() => {
+          setIsSearching(false);
+        });
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Click outside listener to close search dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
+    setShowDropdown(false);
     const q = searchTerm.trim();
     navigate(q ? `/catalogo?q=${encodeURIComponent(q)}` : '/catalogo');
+  };
+
+  const handleSelectProduct = (slug: string) => {
+    setShowDropdown(false);
+    setSearchTerm('');
+    navigate(`/producto/${encodeURIComponent(slug)}`);
   };
 
   return (
@@ -62,20 +119,162 @@ export function SiteHeader() {
             <PcTronicLogo />
           </Link>
 
-          <form className="header-search" onSubmit={handleSearch} role="search">
+          <form
+            ref={searchContainerRef}
+            className="header-search"
+            onSubmit={handleSearch}
+            role="search"
+            style={{ position: 'relative' }}
+          >
             <span className="header-search__icon" aria-hidden="true">
-              <Search size={17} />
+              {isSearching ? <Loader2 size={17} className="spin" style={{ animation: 'spin 1s linear infinite' }} /> : <Search size={17} />}
             </span>
             <input
               type="search"
-              placeholder="Buscar laptops, SSD, monitores, SKU o marcas..."
+              placeholder="Buscar laptops, zapatos, accesorios, SKU..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              onFocus={() => {
+                if (searchTerm.trim().length >= 2) setShowDropdown(true);
+              }}
               aria-label="Buscar productos"
+              autoComplete="off"
             />
+            {searchTerm.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setShowDropdown(false);
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '0 8px',
+                  cursor: 'pointer',
+                  color: 'var(--color-text-muted)',
+                }}
+                aria-label="Limpiar búsqueda"
+              >
+                <X size={15} />
+              </button>
+            )}
             <button type="submit" className="header-search__btn" aria-label="Buscar">
               <Search size={17} />
             </button>
+
+            {/* Dropdown Live Search */}
+            {showDropdown && searchTerm.trim().length >= 2 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  left: 0,
+                  right: 0,
+                  background: 'var(--color-surface, #ffffff)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 12,
+                  boxShadow: '0 12px 28px -4px rgba(0, 0, 0, 0.18)',
+                  zIndex: 200,
+                  maxHeight: 420,
+                  overflowY: 'auto',
+                }}
+              >
+                {liveResults.length > 0 ? (
+                  <>
+                    <div style={{ padding: '8px 12px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-page)' }}>
+                      Resultados encontrados ({liveResults.length})
+                    </div>
+                    {liveResults.map((p) => {
+                      const img = resolveMediaUrl(p.thumbnail_url, p.category_name);
+                      return (
+                        <div
+                          key={p.product_id}
+                          onClick={() => handleSelectProduct(p.slug)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 12,
+                            padding: '10px 14px',
+                            cursor: 'pointer',
+                            borderBottom: '1px solid var(--color-border)',
+                            transition: 'background 0.15s ease',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'var(--color-bg-page, #f8fafc)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'transparent';
+                          }}
+                        >
+                          <img
+                            src={img}
+                            alt={p.name}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              objectFit: 'contain',
+                              borderRadius: 6,
+                              background: '#fff',
+                              border: '1px solid var(--color-border)',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {p.name}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.74rem', color: 'var(--color-text-muted)' }}>
+                              <span>SKU: {p.sku}</span>
+                              {(p.talla || p.color) && (
+                                <>
+                                  <span>·</span>
+                                  <span style={{ color: 'var(--color-brand-primary)', fontWeight: 600 }}>
+                                    {[p.color, p.talla ? `Talla ${p.talla}` : ''].filter(Boolean).join(' · ')}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--color-text)' }}>
+                              {money(p.price, p.currency)}
+                            </div>
+                            {settings?.show_bs_prices && (settings.bcv_rate ?? 0) > 0 && (
+                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                                Bs. {(p.price * settings.bcv_rate).toFixed(2)}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div
+                      onClick={handleSearch}
+                      style={{
+                        padding: '10px 14px',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        color: 'var(--color-brand-primary)',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                        background: 'var(--color-bg-page)',
+                      }}
+                    >
+                      Ver todos los resultados para "{searchTerm}" →
+                    </div>
+                  </>
+                ) : isSearching ? (
+                  <div style={{ padding: '24px 16px', textAlign: 'center', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                    Buscando productos...
+                  </div>
+                ) : (
+                  <div style={{ padding: '24px 16px', textAlign: 'center', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                    No se encontraron productos para "<strong>{searchTerm}</strong>".
+                  </div>
+                )}
+              </div>
+            )}
           </form>
 
           <div className="header-actions">

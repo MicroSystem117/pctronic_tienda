@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Heart, Palette, Ruler, ShoppingCart } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Heart,
+  Palette,
+  Ruler,
+  ShoppingCart,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import { resolveMediaUrl, storeApi, useStoreSettings } from '../../shared/api/client';
-import type { ProductDetail, ProductVariant } from '../../shared/api/contracts';
+import type { ProductDetail, ProductVariant, StoreProductSummary } from '../../shared/api/contracts';
 import { getMockProductDetail } from '../../shared/api/mock-data';
 import { useCart } from '../../shared/cart/CartContext';
 import { useWishlist } from '../../shared/cart/WishlistContext';
-import { money } from '../../shared/ui/molecules/ProductCard';
+import { ProductCard, money } from '../../shared/ui/molecules/ProductCard';
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams();
@@ -19,14 +30,20 @@ export function ProductDetailPage() {
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [selectedTalla, setSelectedTalla] = useState<string>('');
+  const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Productos relacionados
+  const [relatedProducts, setRelatedProducts] = useState<readonly StoreProductSummary[]>([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setActiveImgIndex(0);
     storeApi
       .productBySlug(slug)
       .then((p) => {
@@ -40,6 +57,18 @@ export function ProductDetailPage() {
         } else {
           setSelectedColor(p.color ? p.color.split(',')[0].trim() : '');
           setSelectedTalla(p.talla ? p.talla.split(',')[0].trim() : '');
+        }
+
+        // Cargar productos relacionados por categoría
+        if (p.category_id) {
+          storeApi
+            .products(`?page_size=5&category_slug=${encodeURIComponent(p.category_name.toLowerCase())}`)
+            .then((res) => {
+              if (!cancelled) {
+                setRelatedProducts(res.items.filter((item) => item.product_id !== p.product_id).slice(0, 4));
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch((err) => {
@@ -60,7 +89,7 @@ export function ProductDetailPage() {
     };
   }, [slug]);
 
-  // Lista única de colores disponibles en las variantes o en el producto base
+  // Lista única de colores disponibles
   const availableColors = useMemo(() => {
     if (!product) return [];
     if (product.variants.length > 0) {
@@ -76,7 +105,7 @@ export function ProductDetailPage() {
     return [];
   }, [product]);
 
-  // Lista única de tallas disponibles en las variantes o en el producto base
+  // Lista única de tallas disponibles
   const availableTallas = useMemo(() => {
     if (!product) return [];
     if (product.variants.length > 0) {
@@ -92,43 +121,30 @@ export function ProductDetailPage() {
     return [];
   }, [product]);
 
-  // Manejar selección de color
   const handleSelectColor = (color: string) => {
     setSelectedColor(color);
     if (!product || product.variants.length === 0) return;
-
-    // Buscar variante con este color y la talla actual
     let match = product.variants.find((v) => v.color === color && v.talla === selectedTalla);
     if (!match) {
-      // Buscar primera variante disponible con este color
       match = product.variants.find((v) => v.color === color && v.stock > 0) ||
               product.variants.find((v) => v.color === color);
-      if (match && match.talla) {
-        setSelectedTalla(match.talla);
-      }
+      if (match && match.talla) setSelectedTalla(match.talla);
     }
     if (match) setSelectedVariant(match);
   };
 
-  // Manejar selección de talla
   const handleSelectTalla = (talla: string) => {
     setSelectedTalla(talla);
     if (!product || product.variants.length === 0) return;
-
-    // Buscar variante con esta talla y el color actual
     let match = product.variants.find((v) => v.talla === talla && v.color === selectedColor);
     if (!match) {
-      // Buscar primera variante disponible con esta talla
       match = product.variants.find((v) => v.talla === talla && v.stock > 0) ||
               product.variants.find((v) => v.talla === talla);
-      if (match && match.color) {
-        setSelectedColor(match.color);
-      }
+      if (match && match.color) setSelectedColor(match.color);
     }
     if (match) setSelectedVariant(match);
   };
 
-  // Manejar selección directa de variante
   const handleSelectDirectVariant = (v: ProductVariant) => {
     setSelectedVariant(v);
     if (v.color) setSelectedColor(v.color);
@@ -163,17 +179,46 @@ export function ProductDetailPage() {
   const activeStock = selectedVariant ? selectedVariant.stock : product.stock_quantity;
   const available = activeStock > 0;
   const wished = has(product.product_id);
-  const imgUrl = resolveMediaUrl(product.images[0]?.image_url ?? product.thumbnail_url, product.category_name);
+
+  // Galería de imágenes (si el producto tiene múltiples imágenes o una sola)
+  const galleryImages = product.images.length > 0 ? product.images : [
+    {
+      product_image_id: 1,
+      image_url: product.thumbnail_url ?? '',
+      image_alt: product.name,
+      display_order: 1,
+      is_primary: true,
+    },
+  ];
+  const currentImgUrl = resolveMediaUrl(
+    galleryImages[activeImgIndex]?.image_url ?? product.thumbnail_url,
+    product.category_name,
+  );
+
+  // Cálculos de Cashea
+  const casheaInitial = activePrice * 0.40;
+  const casheaRemaining = activePrice * 0.60;
+  const casheaInstallment = casheaRemaining / 3;
 
   const handleAdd = (goCheckout = false) => {
+    const finalTalla = selectedTalla || selectedVariant?.talla || product.talla || null;
+    const finalColor = selectedColor || selectedVariant?.color || product.color || null;
+
     add(
       { ...product, price: activePrice, stock_quantity: activeStock, in_stock: available },
       qty,
       selectedVariant,
-      selectedTalla || selectedVariant?.talla || product.talla || null,
-      selectedColor || selectedVariant?.color || product.color || null,
+      finalTalla,
+      finalColor,
     );
-    if (goCheckout) navigate('/checkout');
+
+    if (goCheckout) {
+      navigate('/checkout');
+    } else {
+      const details = [finalColor, finalTalla ? `Talla ${finalTalla}` : ''].filter(Boolean).join(' · ');
+      setToastMessage(`¡Agregado al carrito: ${product.name}${details ? ` (${details})` : ''}!`);
+      setTimeout(() => setToastMessage(null), 3500);
+    }
   };
 
   return (
@@ -184,8 +229,48 @@ export function ProductDetailPage() {
         </Link>
 
         <div className="pdp-grid">
-          <div className="pdp-media">
-            <img src={imgUrl} alt={product.name} />
+          {/* Galería Interactiva con Miniaturas */}
+          <div className="pdp-media" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 12, background: 'var(--color-surface, #fff)', border: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 340 }}>
+              <img
+                src={currentImgUrl}
+                alt={product.name}
+                style={{ width: '100%', maxHeight: 420, objectFit: 'contain', transition: 'transform 0.25s ease' }}
+              />
+              <span className={`prod-card__stock ${!available ? 'is-out' : activeStock <= 5 ? 'is-low' : ''}`} style={{ position: 'absolute', top: 12, right: 12 }}>
+                {available ? `Stock: ${activeStock}` : 'Agotado'}
+              </span>
+            </div>
+
+            {galleryImages.length > 1 && (
+              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 0' }}>
+                {galleryImages.map((img, idx) => {
+                  const thumb = resolveMediaUrl(img.image_url, product.category_name);
+                  const isSelected = activeImgIndex === idx;
+                  return (
+                    <button
+                      key={img.product_image_id || idx}
+                      type="button"
+                      onClick={() => setActiveImgIndex(idx)}
+                      style={{
+                        width: 60,
+                        height: 60,
+                        borderRadius: 8,
+                        border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-border)',
+                        padding: 2,
+                        background: '#fff',
+                        cursor: 'pointer',
+                        overflow: 'hidden',
+                        opacity: isSelected ? 1 : 0.65,
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <img src={thumb} alt={img.image_alt || product.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="panel-card">
@@ -196,6 +281,7 @@ export function ProductDetailPage() {
               {product.brand && product.brand !== product.color ? ` · Marca: ${product.brand}` : ''}
             </p>
 
+            {/* Caja de Precio y Conversión */}
             <div style={{ padding: '14px 16px', background: 'var(--color-bg-page)', borderRadius: 10, border: '1px solid var(--color-border)', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <p className="price" style={{ fontSize: '1.75rem', margin: 0 }}>
@@ -208,12 +294,44 @@ export function ProductDetailPage() {
                   </span>
                 )}
               </div>
+
+              {/* Calculadora Interactiva de Cuotas Cashea */}
               {settings?.cashea_active && (
-                <div style={{ marginTop: 8, fontSize: '0.82rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.72rem', fontWeight: 800, padding: '2px 8px', borderRadius: 4 }}>
-                    ⚡ CASHEA DISPONIBLE
-                  </span>
-                  <span>Pagando con Cashea a tasa oficial</span>
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--color-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem', fontWeight: 800, padding: '3px 8px', borderRadius: 5 }}>
+                      <Zap size={12} className="text-warning" /> PAGA EN CUOTAS CON CASHEA
+                    </span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#166534', background: '#DCFCE7', padding: '2px 6px', borderRadius: 4 }}>
+                      0% Interés · Tasa BCV
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, background: '#fff', padding: '10px 12px', borderRadius: 8, border: '1px solid #fde68a' }}>
+                    <div>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Inicial hoy (40%):</span>
+                      <strong style={{ fontSize: '0.95rem', color: '#92400E' }}>{money(casheaInitial, product.currency)}</strong>
+                      {settings.bcv_rate > 0 && (
+                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
+                          Bs. {(casheaInitial * settings.bcv_rate).toFixed(2)}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>3 cuotas quincenales de:</span>
+                      <strong style={{ fontSize: '0.95rem', color: '#1e40af' }}>{money(casheaInstallment, product.currency)}</strong>
+                      {settings.bcv_rate > 0 && (
+                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
+                          Bs. {(casheaInstallment * settings.bcv_rate).toFixed(2)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+                    <Calendar size={12} />
+                    <span>Cronograma: Cuota 1 en 14 días · Cuota 2 en 28 días · Cuota 3 en 42 días</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -276,7 +394,6 @@ export function ProductDetailPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {availableTallas.map((talla) => {
                     const isSelected = selectedTalla.toLowerCase() === talla.toLowerCase();
-                    // Verificar si existe stock para esta talla en el color actual
                     const matchingVariant = product.variants.find(
                       (v) => v.talla.toLowerCase() === talla.toLowerCase() &&
                              (!selectedColor || v.color.toLowerCase() === selectedColor.toLowerCase()),
@@ -308,7 +425,7 @@ export function ProductDetailPage() {
               </div>
             )}
 
-            {/* Resumen de Combinación Seleccionada si hay variantes con stock detallado */}
+            {/* Combinaciones Rápidas */}
             {product.variants.length > 1 && (
               <div style={{ marginBottom: 16 }}>
                 <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-text-muted)', margin: '0 0 6px' }}>
@@ -394,6 +511,73 @@ export function ProductDetailPage() {
             </table>
           </div>
         </div>
+
+        {/* Productos Relacionados */}
+        {relatedProducts.length > 0 && (
+          <div style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--color-border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+              <div>
+                <span className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Sparkles size={13} /> Recomendados para ti
+                </span>
+                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, margin: '4px 0 0' }}>
+                  Productos Relacionados
+                </h2>
+              </div>
+              <Link to={`/catalogo?categoria=${encodeURIComponent(product.category_name.toLowerCase())}`} className="link-arrow">
+                Ver más de {product.category_name} →
+              </Link>
+            </div>
+            <div className="grid-prods">
+              {relatedProducts.map((p) => (
+                <ProductCard key={p.product_id} product={p} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Toast Notificación flotante al agregar al carrito */}
+        {toastMessage && (
+          <div
+            style={{
+              position: 'fixed',
+              bottom: 24,
+              right: 24,
+              zIndex: 1000,
+              background: '#09090b',
+              color: '#ffffff',
+              padding: '12px 20px',
+              borderRadius: 12,
+              boxShadow: '0 12px 30px rgba(0,0,0,0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              fontSize: '0.86rem',
+              fontWeight: 600,
+              animation: 'slideUp 0.25s ease-out',
+            }}
+          >
+            <CheckCircle2 size={18} style={{ color: '#22c55e', flexShrink: 0 }} />
+            <span>{toastMessage}</span>
+            <button
+              type="button"
+              onClick={() => navigate('/carrito')}
+              style={{
+                background: 'var(--color-brand-primary, #2563eb)',
+                color: '#fff',
+                border: 'none',
+                padding: '4px 10px',
+                borderRadius: 6,
+                fontWeight: 700,
+                fontSize: '0.78rem',
+                cursor: 'pointer',
+                marginLeft: 6,
+              }}
+            >
+              Ver Carrito
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

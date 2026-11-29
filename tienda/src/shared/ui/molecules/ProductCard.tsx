@@ -36,6 +36,11 @@ export function ProductCard({ product }: { product: StoreProductSummary }) {
   return (
     <article className="prod-card">
       <div className="prod-card__media">
+        {product.compare_at_price && product.compare_at_price > product.price && (
+          <span style={{ position: 'absolute', top: 10, left: 10, background: '#ef4444', color: '#fff', fontSize: '0.72rem', fontWeight: 800, padding: '2px 7px', borderRadius: 5, zIndex: 2 }}>
+            -{Math.round(((product.compare_at_price - product.price) / product.compare_at_price) * 100)}%
+          </span>
+        )}
         <button
           type="button"
           className={`prod-card__wish ${wished ? 'is-active' : ''}`}
