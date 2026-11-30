@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { okResponse } from '../../../shared/contracts/api-response.js';
-import { validateBody, validateQuery } from '../../../shared/infrastructure/http/middlewares.js';
+import {
+  authenticateJwt,
+  validateBody,
+  validateQuery,
+} from '../../../shared/infrastructure/http/middlewares.js';
 import type { CatalogService } from '../application/catalog.service.js';
 
 const storeProductsQuery = z.object({
@@ -34,7 +38,7 @@ const trendingSearchesQuery = z.object({
 });
 
 const createQuestionSchema = z.object({
-  author_name: z.string().trim().min(2).max(120),
+  author_name: z.string().trim().min(2).max(120).optional(),
   contact: z.string().trim().min(5).max(190).optional().nullable(),
   question: z.string().trim().min(5).max(500),
 });
@@ -95,17 +99,19 @@ export function createStoreCatalogRouter(catalogService: CatalogService): Router
 
   router.post(
     '/products/:slug/questions',
+    authenticateJwt,
     validateBody(createQuestionSchema),
     async (req, res, next) => {
       try {
         const slug = String(req.params.slug ?? '').trim();
         const product = await catalogService.getStoreProductBySlug(slug);
         const body = req.body as z.infer<typeof createQuestionSchema>;
+        const authUser = req.authUser!;
         const question = await catalogService.createProductQuestion({
           productId: product.product_id,
-          userId: req.authUser?.user_id ?? null,
-          authorName: body.author_name,
-          contact: body.contact ?? null,
+          userId: authUser.user_id,
+          authorName: (body.author_name || authUser.full_name || 'Cliente').trim(),
+          contact: body.contact?.trim() || authUser.email || null,
           question: body.question,
         });
         res.status(201).json(okResponse(question, 'Tu pregunta ha sido enviada a nuestros asesores'));

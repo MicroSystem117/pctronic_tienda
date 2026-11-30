@@ -1,11 +1,16 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LogOut, UserCheck } from 'lucide-react';
 import { useCustomerAuth } from '../../shared/auth/CustomerAuthContext';
 
 export function CustomerAccountPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
+  const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
+
   const { user, loading, login, register, logout } = useCustomerAuth();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,6 +20,13 @@ export function CustomerAccountPage() {
   const [city, setCity] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Si ya tiene sesión activa y se especificó un destino de retorno, redirigir
+  useEffect(() => {
+    if (user && redirectParam && redirectParam.startsWith('/')) {
+      navigate(redirectParam, { replace: true });
+    }
+  }, [user, redirectParam, navigate]);
 
   if (loading) {
     return (
@@ -41,6 +53,11 @@ export function CustomerAccountPage() {
             {user.shipping_address && <div><strong>Dirección registrada:</strong> {user.shipping_address}</div>}
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+              {redirectParam && redirectParam.startsWith('/') && (
+                <Link to={redirectParam} className="btn btn--primary btn--pill">
+                  Volver al producto anterior →
+                </Link>
+              )}
               <Link to="/mis-pedidos" className="btn btn--primary btn--pill">Ver mis pedidos</Link>
               <Link to="/favoritos" className="btn btn--outline btn--pill">Ver mis favoritos</Link>
               <button type="button" className="btn btn--outline btn--pill" onClick={() => void logout()}>
@@ -70,6 +87,9 @@ export function CustomerAccountPage() {
           shipping_address: address.trim(),
           city: city.trim(),
         });
+      }
+      if (redirectParam && redirectParam.startsWith('/')) {
+        navigate(redirectParam, { replace: true });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos autenticar tu cuenta');

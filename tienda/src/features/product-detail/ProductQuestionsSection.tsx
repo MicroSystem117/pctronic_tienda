@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   CheckCircle2,
   Clock,
   HelpCircle,
+  LogIn,
   MessageCircleQuestion,
   MessageSquare,
   Radio,
   Send,
   ShieldCheck,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { storeApi } from '../../shared/api/client';
 import type { ProductDetail, ProductQuestion } from '../../shared/api/contracts';
@@ -34,7 +38,8 @@ function formatDate(iso: string): string {
 }
 
 export function ProductQuestionsSection({ product, companyPhone }: ProductQuestionsSectionProps) {
-  const { user } = useCustomerAuth();
+  const { user, accessToken } = useCustomerAuth();
+  const location = useLocation();
 
   const [questions, setQuestions] = useState<readonly ProductQuestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,18 +47,16 @@ export function ProductQuestionsSection({ product, companyPhone }: ProductQuesti
 
   // Formulario
   const [questionText, setQuestionText] = useState('');
-  const [authorName, setAuthorName] = useState(user?.full_name ?? '');
   const [contact, setContact] = useState(user?.phone || user?.email || '');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Auto-completar datos si el usuario inicia sesión
+  // Auto-completar contacto si el usuario inicia sesión
   useEffect(() => {
-    if (user) {
-      if (!authorName) setAuthorName(user.full_name);
-      if (!contact) setContact(user.phone || user.email);
+    if (user && !contact) {
+      setContact(user.phone || user.email);
     }
-  }, [user, authorName, contact]);
+  }, [user, contact]);
 
   // Carga inicial y suscripción SSE en tiempo real
   useEffect(() => {
@@ -107,24 +110,28 @@ export function ProductQuestionsSection({ product, companyPhone }: ProductQuesti
     e.preventDefault();
     setFeedback(null);
 
-    const trimmedQ = questionText.trim();
-    const trimmedName = authorName.trim();
-    if (trimmedQ.length < 5) {
-      setFeedback({ type: 'error', message: 'Escribe una pregunta de al menos 5 caracteres' });
+    if (!user || !accessToken) {
+      setFeedback({ type: 'error', message: 'Debes iniciar sesión para enviar una pregunta' });
       return;
     }
-    if (trimmedName.length < 2) {
-      setFeedback({ type: 'error', message: 'Indica tu nombre para que el asesor pueda identificarte' });
+
+    const trimmedQ = questionText.trim();
+    if (trimmedQ.length < 5) {
+      setFeedback({ type: 'error', message: 'Escribe una pregunta de al menos 5 caracteres' });
       return;
     }
 
     setSubmitting(true);
     try {
-      await storeApi.askProductQuestion(product.slug, {
-        author_name: trimmedName,
-        contact: contact.trim() || null,
-        question: trimmedQ,
-      });
+      await storeApi.askProductQuestion(
+        product.slug,
+        {
+          author_name: user.full_name,
+          contact: contact.trim() || user.phone || user.email || null,
+          question: trimmedQ,
+        },
+        accessToken,
+      );
 
       setQuestionText('');
       setFeedback({
@@ -201,81 +208,135 @@ export function ProductQuestionsSection({ product, companyPhone }: ProductQuesti
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 24 }}>
-        {/* Formulario para preguntar */}
-        <form
-          onSubmit={handleSubmit}
-          className="panel-card"
-          style={{
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 16,
-            padding: 20,
-            display: 'grid',
-            gap: 14,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <HelpCircle size={18} style={{ color: 'var(--color-brand-primary)' }} />
-            <strong style={{ fontSize: '0.98rem' }}>Haz una pregunta al equipo técnico de PC TRONIC</strong>
-          </div>
-
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>
-              ¿Qué necesitas saber? (Compatibilidad, puertos, garantía, entrega en tienda...)
-            </span>
-            <textarea
-              required
-              rows={3}
-              maxLength={500}
-              value={questionText}
-              onChange={(e) => setQuestionText(e.target.value)}
-              placeholder="Ej: ¿Es compatible con tarjeta madre B450? ¿Incluye cables SATA?"
+        {/* Formulario para preguntar: Requiere sesión de cliente */}
+        {!user ? (
+          <div
+            className="panel-card"
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px dashed var(--color-border)',
+              borderRadius: 16,
+              padding: '28px 24px',
+              textAlign: 'center',
+              display: 'grid',
+              gap: 16,
+              placeItems: 'center',
+            }}
+          >
+            <div
               style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: 10,
-                border: '1px solid var(--color-border)',
-                background: 'var(--color-bg-page)',
-                color: 'var(--color-text)',
-                fontFamily: 'inherit',
-                fontSize: '0.9rem',
-                resize: 'vertical',
+                width: 52,
+                height: 52,
+                borderRadius: '50%',
+                background: 'rgba(37, 99, 235, 0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--color-brand-primary)',
               }}
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', fontSize: '0.74rem', color: 'var(--color-text-muted)' }}>
-              <span className="tabular-nums">{questionText.length} / 500</span>
+            >
+              <LogIn size={26} />
             </div>
-          </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-            <label style={{ display: 'grid', gap: 5 }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>Tu nombre</span>
-              <input
-                required
-                type="text"
-                value={authorName}
-                onChange={(e) => setAuthorName(e.target.value)}
-                placeholder="Ej: Carlos Silva"
+            <div style={{ maxWidth: 460 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 8px' }}>
+                Inicia sesión para hacer una pregunta
+              </h3>
+              <p style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)', margin: 0, lineHeight: 1.5 }}>
+                Para consultar disponibilidad, compatibilidad o detalles técnicos y recibir la respuesta de nuestros asesores en tu perfil, ingresa con tu cuenta.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+              <Link
+                to={`/mi-cuenta?redirect=${encodeURIComponent(location.pathname)}`}
+                className="btn btn--primary btn--pill"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
+              >
+                <LogIn size={15} /> Iniciar sesión
+              </Link>
+              <Link
+                to={`/mi-cuenta?mode=register&redirect=${encodeURIComponent(location.pathname)}`}
+                className="btn btn--outline btn--pill"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
+              >
+                <UserPlus size={15} /> Crear cuenta
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className="panel-card"
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 16,
+              padding: 20,
+              display: 'grid',
+              gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <HelpCircle size={18} style={{ color: 'var(--color-brand-primary)' }} />
+                <strong style={{ fontSize: '0.98rem' }}>Haz una pregunta al equipo técnico de PC TRONIC</strong>
+              </div>
+              <div
                 style={{
-                  padding: '9px 12px',
-                  borderRadius: 8,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: '0.8rem',
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(37, 99, 235, 0.08)',
+                  color: 'var(--color-brand-primary)',
+                  fontWeight: 600,
+                }}
+              >
+                <UserCheck size={14} />
+                <span>Preguntando como: <strong>{user.full_name}</strong></span>
+              </div>
+            </div>
+
+            <label style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>
+                ¿Qué necesitas saber? (Compatibilidad, puertos, garantía, entrega en tienda...)
+              </span>
+              <textarea
+                required
+                rows={3}
+                maxLength={500}
+                value={questionText}
+                onChange={(e) => setQuestionText(e.target.value)}
+                placeholder="Ej: ¿Es compatible con tarjeta madre B450? ¿Incluye cables SATA?"
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: 10,
                   border: '1px solid var(--color-border)',
                   background: 'var(--color-bg-page)',
                   color: 'var(--color-text)',
-                  fontSize: '0.88rem',
+                  fontFamily: 'inherit',
+                  fontSize: '0.9rem',
+                  resize: 'vertical',
                 }}
               />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', fontSize: '0.74rem', color: 'var(--color-text-muted)' }}>
+                <span className="tabular-nums">{questionText.length} / 500</span>
+              </div>
             </label>
 
             <label style={{ display: 'grid', gap: 5 }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>
-                Teléfono o WhatsApp (opcional, para avisarte)
+                Teléfono o WhatsApp (opcional, para avisarte en caso de notificación urgente)
               </span>
               <input
                 type="text"
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
-                placeholder="0414-1234567"
+                placeholder={user.phone || '0414-1234567'}
                 style={{
                   padding: '9px 12px',
                   borderRadius: 8,
@@ -286,39 +347,39 @@ export function ProductQuestionsSection({ product, companyPhone }: ProductQuesti
                 }}
               />
             </label>
-          </div>
 
-          {feedback && (
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                fontSize: '0.86rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                background: feedback.type === 'success' ? 'rgba(22, 163, 74, 0.1)' : 'rgba(220, 38, 38, 0.1)',
-                color: feedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
-                border: `1px solid ${feedback.type === 'success' ? 'rgba(22, 163, 74, 0.25)' : 'rgba(220, 38, 38, 0.25)'}`,
-              }}
-            >
-              {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <HelpCircle size={16} />}
-              <span>{feedback.message}</span>
+            {feedback && (
+              <div
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  fontSize: '0.86rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  background: feedback.type === 'success' ? 'rgba(22, 163, 74, 0.1)' : 'rgba(220, 38, 38, 0.1)',
+                  color: feedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
+                  border: `1px solid ${feedback.type === 'success' ? 'rgba(22, 163, 74, 0.25)' : 'rgba(220, 38, 38, 0.25)'}`,
+                }}
+              >
+                {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <HelpCircle size={16} />}
+                <span>{feedback.message}</span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="submit"
+                disabled={submitting || questionText.trim().length < 5}
+                className="btn btn--primary btn--pill"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: submitting ? 0.7 : 1 }}
+              >
+                <Send size={15} />
+                {submitting ? 'Enviando a SVA…' : 'Preguntar al Asesor'}
+              </button>
             </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button
-              type="submit"
-              disabled={submitting || questionText.trim().length < 5}
-              className="btn btn--primary btn--pill"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: submitting ? 0.7 : 1 }}
-            >
-              <Send size={15} />
-              {submitting ? 'Enviando a SVA…' : 'Preguntar al Asesor'}
-            </button>
-          </div>
-        </form>
+          </form>
+        )}
 
         {/* Listado de preguntas respondidas */}
         <div>

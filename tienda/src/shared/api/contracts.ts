@@ -112,7 +112,7 @@ export interface ProductQuestion {
 }
 
 export interface CreateProductQuestionRequest {
-  readonly author_name: string;
+  readonly author_name?: string;
   readonly contact?: string | null;
   readonly question: string;
 }

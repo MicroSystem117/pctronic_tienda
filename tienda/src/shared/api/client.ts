@@ -121,10 +121,17 @@ export const storeApi = {
     }).then((d) => d.items),
   productQuestions: (slugOrId: string | number) =>
     request<{ items: readonly ProductQuestion[] }>(`/store/products/${encodeURIComponent(slugOrId)}/questions`),
-  askProductQuestion: (slugOrId: string | number, payload: CreateProductQuestionRequest) =>
+  askProductQuestion: (
+    slugOrId: string | number,
+    payload: CreateProductQuestionRequest,
+    accessToken?: string | null,
+  ) =>
     request<ProductQuestion>(`/store/products/${encodeURIComponent(slugOrId)}/questions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
       body: JSON.stringify(payload),
     }),
   productQuestionsStreamUrl: (slugOrId: string | number) =>
