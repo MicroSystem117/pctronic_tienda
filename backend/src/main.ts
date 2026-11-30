@@ -26,8 +26,21 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Iniciando apagado ordenado del servidor');
+
+    const forceTimer = setTimeout(async () => {
+      logger.warn('Forzando cierre tras timeout de apagado');
+      await closeDatabasePool().catch(() => undefined);
+      process.exit(0);
+    }, 2500);
+    forceTimer.unref();
+
+    if (typeof server.closeAllConnections === 'function') {
+      server.closeAllConnections();
+    }
+
     server.close(async () => {
-      await closeDatabasePool();
+      clearTimeout(forceTimer);
+      await closeDatabasePool().catch(() => undefined);
       logger.info('Pool de MariaDB cerrado correctamente');
       process.exit(0);
     });
