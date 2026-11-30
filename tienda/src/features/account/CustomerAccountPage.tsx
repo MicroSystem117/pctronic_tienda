@@ -98,26 +98,26 @@ export function CustomerAccountPage() {
             <>
               <label>
                 Nombre completo
-                <input required minLength={2} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <input required minLength={2} maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
               </label>
               <div className="grid-2">
                 <label>
                   Teléfono
-                  <input required minLength={6} value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  <input required minLength={6} maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0414-0000000" />
                 </label>
                 <label>
                   Cédula / RIF
-                  <input value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="V-18234567" />
+                  <input maxLength={20} value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="V-18234567" />
                 </label>
               </div>
               <div className="grid-2">
                 <label>
                   Dirección
-                  <input required minLength={4} value={address} onChange={(e) => setAddress(e.target.value)} />
+                  <input required minLength={4} maxLength={250} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Av. / Calle / Sector..." />
                 </label>
                 <label>
                   Ciudad
-                  <input required minLength={2} value={city} onChange={(e) => setCity(e.target.value)} />
+                  <input required minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ciudad Bolívar / Caracas..." />
                 </label>
               </div>
             </>
@@ -126,11 +126,11 @@ export function CustomerAccountPage() {
           <div className="grid-2">
             <label>
               Correo electrónico
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input type="email" required maxLength={100} value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
             <label>
               Contraseña
-              <input type="password" required minLength={mode === 'register' ? 6 : 4} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input type="password" required minLength={mode === 'register' ? 6 : 4} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
           </div>
 

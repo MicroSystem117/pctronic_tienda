@@ -289,16 +289,16 @@ export function CheckoutPage() {
               <>
                 <label>
                   Nombre completo
-                  <input required minLength={2} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" />
+                  <input required minLength={2} maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" />
                 </label>
                 <div className="grid-2">
                   <label>
                     Correo electrónico
-                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+                    <input type="email" required maxLength={100} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                   </label>
                   <label>
                     Contraseña (mín. 6 caracteres)
-                    <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+                    <input type="password" required minLength={6} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
                   </label>
                 </div>
               </>
@@ -308,11 +308,11 @@ export function CheckoutPage() {
               <div className="grid-2">
                 <label>
                   Correo electrónico
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+                  <input type="email" required maxLength={100} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                 </label>
                 <label>
                   Contraseña
-                  <input type="password" required minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+                  <input type="password" required minLength={4} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
                 </label>
               </div>
             )}
@@ -320,11 +320,11 @@ export function CheckoutPage() {
             <div className="grid-2">
               <label>
                 Teléfono de contacto
-                <input type="tel" required minLength={6} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0414-0000000" />
+                <input type="tel" required minLength={6} maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0414-0000000" />
               </label>
               <label>
                 Cédula / RIF
-                <input value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="V-18234567" />
+                <input maxLength={20} value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="V-18234567" />
               </label>
             </div>
 
@@ -344,11 +344,11 @@ export function CheckoutPage() {
               <div className="grid-2">
                 <label>
                   Dirección de envío
-                  <input required minLength={4} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Av. / Calle / Edificio..." />
+                  <input required minLength={4} maxLength={250} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Av. / Calle / Edificio..." />
                 </label>
                 <label>
                   Ciudad
-                  <input required minLength={2} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Valencia / Caracas..." />
+                  <input required minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Valencia / Caracas..." />
                 </label>
               </div>
             )}

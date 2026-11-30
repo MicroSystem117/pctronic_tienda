@@ -29,12 +29,12 @@ const orderItemSchema = z.object({
 
 const createStoreOrderSchema = z.object({
   customer: z.object({
-    full_name: z.string().trim().min(2).max(150),
-    email: z.string().trim().email().max(190),
+    full_name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(100),
     phone: z.string().trim().min(6).max(40),
-    document_id: z.string().trim().max(40).nullable().optional().default(null),
-    shipping_address: z.string().trim().min(4).max(300),
-    city: z.string().trim().min(2).max(100),
+    document_id: z.string().trim().max(20).nullable().optional().default(null),
+    shipping_address: z.string().trim().min(4).max(250),
+    city: z.string().trim().min(2).max(80),
   }),
   delivery_type: deliveryTypeEnum.default('delivery'),
   payment_method: paymentMethodEnum,

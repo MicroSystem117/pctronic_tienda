@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import { ConflictError } from '../../../shared/domain/app-error.js';
 import { dbPool, withTransaction } from '../../../shared/infrastructure/database/pool.js';
 import type { UserRole } from '../../../shared/infrastructure/http/middlewares.js';
 import type {
@@ -79,18 +81,34 @@ export class MariaDbAuthRepository implements AuthRepositoryPort {
 
   async registerCustomer(input: RegisterCustomerInput): Promise<UserEntity> {
     const emailLower = input.email.trim().toLowerCase();
-    const docId = input.document_id?.trim() || `V-${Date.now().toString().slice(-8)}`;
-    const fullAddress = `${input.shipping_address.trim()} (${input.city.trim()})`;
+    const docId = input.document_id?.trim() || `V-WEB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const fullAddress = input.city?.trim()
+      ? `${input.shipping_address.trim()} (${input.city.trim()})`
+      : input.shipping_address.trim();
 
     const userId = await withTransaction(async (conn) => {
       let clienteId: number;
       const existingCli = (await conn.query(
-        `SELECT id FROM clientes WHERE LOWER(email) = ? OR cedula_rif = ? LIMIT 1`,
+        `SELECT id, cedula_rif, email FROM clientes WHERE LOWER(email) = ? OR cedula_rif = ? LIMIT 1`,
         [emailLower, docId],
-      )) as { id: number }[];
+      )) as { id: number; cedula_rif: string; email: string | null }[];
 
       if (existingCli[0]) {
         clienteId = Number(existingCli[0].id);
+
+        // Seguridad / Privacidad: Verificar si este cliente SVA ya está vinculado a otra cuenta web activa
+        const linkedUser = (await conn.query(
+          `SELECT id, email FROM usuarios WHERE cliente_id = ? LIMIT 1`,
+          [clienteId],
+        )) as { id: number; email: string }[];
+
+        if (linkedUser[0] && linkedUser[0].email.toLowerCase() !== emailLower) {
+          throw new ConflictError(
+            'El documento de identidad indicado ya está vinculado a otra cuenta registrada',
+            'DOCUMENT_ALREADY_LINKED',
+          );
+        }
+
         await conn.query(
           `UPDATE clientes
               SET nombre = COALESCE(NULLIF(nombre, ''), ?),
@@ -185,6 +203,16 @@ export class MariaDbAuthRepository implements AuthRepositoryPort {
   }
 
   private mapUser(row: UserRow): UserEntity {
+    let shippingAddress = row.shipping_address ?? null;
+    let city: string | null = null;
+    if (shippingAddress) {
+      const match = shippingAddress.match(/^(.+?)\s*\(([^)]+)\)$/);
+      if (match && match[1] && match[2]) {
+        shippingAddress = match[1].trim();
+        city = match[2].trim();
+      }
+    }
+
     return {
       user_id: Number(row.user_id),
       full_name: row.full_name,
@@ -193,8 +221,8 @@ export class MariaDbAuthRepository implements AuthRepositoryPort {
       role: mapSvaRole(String(row.role)),
       cliente_id: row.cliente_id !== null ? Number(row.cliente_id) : null,
       phone: row.phone ?? null,
-      shipping_address: row.shipping_address ?? null,
-      city: null,
+      shipping_address: shippingAddress,
+      city,
       document_id: row.document_id ?? null,
       is_active: Boolean(row.is_active),
     };

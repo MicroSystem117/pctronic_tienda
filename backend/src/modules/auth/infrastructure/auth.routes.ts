@@ -12,17 +12,17 @@ import type { AuthService } from '../application/auth.service.js';
 const REFRESH_COOKIE_NAME = 'pctronic_refresh_token';
 
 const registerSchema = z.object({
-  full_name: z.string().trim().min(2).max(150),
-  email: z.string().trim().email().max(190),
+  full_name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(100),
   password: z.string().min(6).max(128),
   phone: z.string().trim().min(6).max(40),
-  document_id: z.string().trim().max(40).nullable().optional().default(null),
-  shipping_address: z.string().trim().min(4).max(300),
-  city: z.string().trim().min(2).max(100),
+  document_id: z.string().trim().max(20).nullable().optional().default(null),
+  shipping_address: z.string().trim().min(4).max(250),
+  city: z.string().trim().min(2).max(80),
 });
 
 const loginSchema = z.object({
-  email: z.string().trim().email().max(190),
+  email: z.string().trim().email().max(100),
   password: z.string().min(1).max(128),
 });
 

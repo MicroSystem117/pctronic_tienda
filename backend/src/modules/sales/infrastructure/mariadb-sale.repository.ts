@@ -460,8 +460,12 @@ export class MariaDbSaleRepository implements SaleRepositoryPort {
     input: CreateOrderInTxInput,
   ): Promise<number> {
     const email = input.customer.email.trim().toLowerCase();
-    const docId = input.customer.document_id?.trim() || `V-${Date.now().toString().slice(-8)}`;
-    const fullAddress = `${input.customer.shipping_address.trim()} (${input.customer.city.trim()})`;
+    const docId =
+      input.customer.document_id?.trim() ||
+      `V-WEB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const fullAddress = input.customer.city?.trim()
+      ? `${input.customer.shipping_address.trim()} (${input.customer.city.trim()})`
+      : input.customer.shipping_address.trim();
 
     const byEmail = (await conn.query(
       `SELECT id FROM clientes WHERE LOWER(email) = ? LIMIT 1`,
@@ -480,7 +484,14 @@ export class MariaDbSaleRepository implements SaleRepositoryPort {
       `SELECT id FROM clientes WHERE cedula_rif = ? LIMIT 1`,
       [docId],
     )) as { id: number }[];
-    if (byDoc[0]) return Number(byDoc[0].id);
+    if (byDoc[0]) {
+      const id = Number(byDoc[0].id);
+      await conn.query(
+        `UPDATE clientes SET telefono = ?, direccion = ?, email = COALESCE(email, ?) WHERE id = ?`,
+        [input.customer.phone, fullAddress, email, id],
+      );
+      return id;
+    }
 
     const inserted = (await conn.query(
       `INSERT INTO clientes (cedula_rif, nombre, direccion, telefono, whatsapp, email)

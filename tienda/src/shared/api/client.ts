@@ -156,39 +156,39 @@ export function useRemote<T>(load: () => Promise<T>, fallback: T, deps: readonly
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
-  company_name: 'PC TRONIC TERMINAL CA',
-  company_rif: 'J-50157662-9',
-  company_phone: '04147694155',
+  company_name: 'PC TRONIC',
+  company_rif: 'J-41317926-1',
+  company_phone: '+58 414-0000000',
   company_email: 'ventas@pctronic.com.ve',
-  company_address: 'C.C Terminal, Av. Sucre, Ciudad Bolívar',
+  company_address: 'Venezuela',
   free_shipping_threshold: 150,
   free_shipping_enabled: true,
   currency: 'USD',
   bcv_rate: 922.56,
-  binance_rate: 1200,
+  binance_rate: 1107.4,
   show_bs_prices: true,
   payment_accounts: {
     pago_movil: {
       enabled: true,
       bank: 'Banesco (0134)',
-      phone: '04147694155',
-      document_id: 'J-50157662-9',
-      holder_name: 'PC TRONIC TERMINAL CA',
+      phone: '',
+      document_id: 'J-41317926-1',
+      holder_name: 'PC TRONIC',
       instructions: 'Envía el número de referencia junto con la captura.',
     },
     transferencia: {
       enabled: true,
       bank: 'Banesco Banco Universal',
-      account_number: '0134-0000-00-0000000000',
+      account_number: '',
       account_type: 'Corriente',
-      document_id: 'J-50157662-9',
-      holder_name: 'PC TRONIC TERMINAL CA',
+      document_id: 'J-41317926-1',
+      holder_name: 'PC TRONIC',
       instructions: null,
     },
     zelle: {
       enabled: false,
       email: '',
-      holder_name: 'PC TRONIC TERMINAL CA',
+      holder_name: 'PC TRONIC',
       instructions: null,
     },
     binance: {
@@ -200,7 +200,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     },
     efectivo: {
       enabled: true,
-      instructions: 'Pago en tienda física o contraentrega.',
+      instructions: 'Pago directo en tienda física o contraentrega.',
     },
   },
 };
