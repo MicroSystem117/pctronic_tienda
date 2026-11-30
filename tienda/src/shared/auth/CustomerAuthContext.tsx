@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { authApi } from '../api/client';
+import { authApi, type AuthSessionResponse } from '../api/client';
 import type { RegisterCustomerRequest, StoreUser } from '../api/contracts';
 
 interface CustomerAuthContextValue {
   readonly user: StoreUser | null;
   readonly accessToken: string | null;
   readonly loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (payload: RegisterCustomerRequest) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthSessionResponse>;
+  register: (payload: RegisterCustomerRequest) => Promise<AuthSessionResponse>;
   logout: () => Promise<void>;
 }
 
@@ -36,12 +36,14 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     const s = await authApi.login(email, password);
     setUser(s.user);
     setAccessToken(s.access_token);
+    return s;
   };
 
   const register = async (payload: RegisterCustomerRequest) => {
     const s = await authApi.register(payload);
     setUser(s.user);
     setAccessToken(s.access_token);
+    return s;
   };
 
   const logout = async () => {

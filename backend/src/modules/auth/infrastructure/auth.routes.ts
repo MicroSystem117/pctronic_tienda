@@ -17,8 +17,8 @@ const registerSchema = z.object({
   password: z.string().min(6).max(128),
   phone: z.string().trim().min(6).max(40),
   document_id: z.string().trim().max(20).nullable().optional().default(null),
-  shipping_address: z.string().trim().min(4).max(250),
-  city: z.string().trim().min(2).max(80),
+  shipping_address: z.string().trim().max(250).optional().default('Tienda / Mostrador'),
+  city: z.string().trim().max(80).optional().default('Caracas'),
 });
 
 const loginSchema = z.object({

@@ -188,8 +188,8 @@ export interface RegisterCustomerRequest {
   readonly password: string;
   readonly phone: string;
   readonly document_id?: string | null;
-  readonly shipping_address: string;
-  readonly city: string;
+  readonly shipping_address?: string;
+  readonly city?: string;
 }
 
 export interface CreateStoreOrderRequest {
