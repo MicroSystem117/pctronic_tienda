@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type {
   ApiResponse,
+  CreateProductQuestionRequest,
   CreateStoreOrderRequest,
   CreateStoreOrderResponse,
   ProductDetail,
+  ProductQuestion,
   RegisterCustomerRequest,
   StoreBanner,
   StoreCategory,
@@ -117,6 +119,16 @@ export const storeApi = {
     request<{ items: readonly TrackedOrderDetail[] }>('/store/my/orders', {
       headers: { Authorization: `Bearer ${accessToken}` },
     }).then((d) => d.items),
+  productQuestions: (slugOrId: string | number) =>
+    request<{ items: readonly ProductQuestion[] }>(`/store/products/${encodeURIComponent(slugOrId)}/questions`),
+  askProductQuestion: (slugOrId: string | number, payload: CreateProductQuestionRequest) =>
+    request<ProductQuestion>(`/store/products/${encodeURIComponent(slugOrId)}/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  productQuestionsStreamUrl: (slugOrId: string | number) =>
+    `${getBaseUrl()}/store/products/${encodeURIComponent(slugOrId)}/questions/stream`,
 };
 
 export interface RemoteState<T> {

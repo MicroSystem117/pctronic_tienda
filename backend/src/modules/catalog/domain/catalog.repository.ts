@@ -85,9 +85,30 @@ export interface StoreProductQuery {
   readonly page_size: number;
 }
 
+export interface ProductQuestionEntity {
+  readonly question_id: number;
+  readonly product_id: number;
+  readonly author_name: string;
+  readonly question: string;
+  readonly answer: string | null;
+  readonly status: 'pendiente' | 'respondida' | 'oculta';
+  readonly created_at: string;
+  readonly answered_at: string | null;
+}
+
+export interface CreateProductQuestionInput {
+  readonly productId: number;
+  readonly userId?: number | null;
+  readonly authorName: string;
+  readonly contact?: string | null;
+  readonly question: string;
+}
+
 export interface CatalogRepositoryPort {
   listStoreCategories(): Promise<readonly CategoryEntity[]>;
   listStoreProducts(query: StoreProductQuery): Promise<PaginatedData<StoreProductSummary>>;
   listTrendingSearches(limit: number): Promise<readonly TrendingSearchTerm[]>;
   findStoreProductBySlug(slug: string): Promise<StoreProductDetail | null>;
+  listProductQuestions(productId: number): Promise<readonly ProductQuestionEntity[]>;
+  createProductQuestion(input: CreateProductQuestionInput): Promise<ProductQuestionEntity>;
 }

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { okResponse } from '../../../shared/contracts/api-response.js';
-import { validateQuery } from '../../../shared/infrastructure/http/middlewares.js';
+import { validateBody, validateQuery } from '../../../shared/infrastructure/http/middlewares.js';
 import type { CatalogService } from '../application/catalog.service.js';
 
 const storeProductsQuery = z.object({
@@ -31,6 +31,12 @@ const storeProductsQuery = z.object({
 
 const trendingSearchesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(12).default(6),
+});
+
+const createQuestionSchema = z.object({
+  author_name: z.string().trim().min(2).max(120),
+  contact: z.string().trim().min(5).max(190).optional().nullable(),
+  question: z.string().trim().min(5).max(500),
 });
 
 export function createStoreCatalogRouter(catalogService: CatalogService): Router {
@@ -71,6 +77,76 @@ export function createStoreCatalogRouter(catalogService: CatalogService): Router
       const slug = String(req.params.slug ?? '').trim();
       const product = await catalogService.getStoreProductBySlug(slug);
       res.status(200).json(okResponse(product, 'Detalle de producto obtenido'));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/products/:slug/questions', async (req, res, next) => {
+    try {
+      const slug = String(req.params.slug ?? '').trim();
+      const product = await catalogService.getStoreProductBySlug(slug);
+      const items = await catalogService.listProductQuestions(product.product_id);
+      res.status(200).json(okResponse({ items }, 'Preguntas del producto obtenidas'));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/products/:slug/questions',
+    validateBody(createQuestionSchema),
+    async (req, res, next) => {
+      try {
+        const slug = String(req.params.slug ?? '').trim();
+        const product = await catalogService.getStoreProductBySlug(slug);
+        const body = req.body as z.infer<typeof createQuestionSchema>;
+        const question = await catalogService.createProductQuestion({
+          productId: product.product_id,
+          userId: req.authUser?.user_id ?? null,
+          authorName: body.author_name,
+          contact: body.contact ?? null,
+          question: body.question,
+        });
+        res.status(201).json(okResponse(question, 'Tu pregunta ha sido enviada a nuestros asesores'));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get('/products/:slug/questions/stream', async (req, res, next) => {
+    try {
+      const slug = String(req.params.slug ?? '').trim();
+      const product = await catalogService.getStoreProductBySlug(slug);
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      let lastJson = '';
+      const sendUpdate = async () => {
+        try {
+          const items = await catalogService.listProductQuestions(product.product_id);
+          const currentJson = JSON.stringify(items);
+          if (currentJson !== lastJson) {
+            lastJson = currentJson;
+            res.write(`event: questions\ndata: ${currentJson}\n\n`);
+          } else {
+            res.write(`event: ping\ndata: {}\n\n`);
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      await sendUpdate();
+      const interval = setInterval(() => void sendUpdate(), 4000);
+
+      req.on('close', () => {
+        clearInterval(interval);
+      });
     } catch (err) {
       next(err);
     }

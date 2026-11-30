@@ -5,6 +5,8 @@ import { computePopularityScore, normalizeSearchTerm } from '../domain/popularit
 import type {
   CatalogRepositoryPort,
   CategoryEntity,
+  CreateProductQuestionInput,
+  ProductQuestionEntity,
   ProductVariantEntity,
   StoreProductDetail,
   StoreProductQuery,
@@ -469,6 +471,78 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
         isFeatured,
         inStock,
       }),
+    };
+  }
+
+  async listProductQuestions(productId: number): Promise<readonly ProductQuestionEntity[]> {
+    try {
+      const rows = (await dbPool.query(
+        `SELECT id, producto_id, nombre_contacto, pregunta, respuesta, estado, created_at, respondido_at
+           FROM producto_preguntas
+          WHERE producto_id = ? AND estado = 'respondida'
+          ORDER BY id DESC
+          LIMIT 50`,
+        [productId],
+      )) as {
+        id: number;
+        producto_id: number;
+        nombre_contacto: string;
+        pregunta: string;
+        respuesta: string | null;
+        estado: 'pendiente' | 'respondida' | 'oculta';
+        created_at: Date;
+        respondido_at: Date | null;
+      }[];
+
+      return rows.map((r) => ({
+        question_id: Number(r.id),
+        product_id: Number(r.producto_id),
+        author_name: r.nombre_contacto,
+        question: r.pregunta,
+        answer: r.respuesta,
+        status: r.estado,
+        created_at: new Date(r.created_at).toISOString(),
+        answered_at: r.respondido_at ? new Date(r.respondido_at).toISOString() : null,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async createProductQuestion(input: CreateProductQuestionInput): Promise<ProductQuestionEntity> {
+    let clienteId: number | null = null;
+
+    if (input.userId) {
+      const userRows = (await dbPool.query(
+        `SELECT cliente_id FROM usuarios WHERE id = ? LIMIT 1`,
+        [input.userId],
+      )) as { cliente_id: number | null }[];
+      clienteId = userRows[0]?.cliente_id ?? null;
+    }
+
+    const inserted = (await dbPool.query(
+      `INSERT INTO producto_preguntas
+        (producto_id, cliente_id, usuario_id, nombre_contacto, contacto, pregunta, estado)
+       VALUES (?, ?, ?, ?, ?, ?, 'pendiente')`,
+      [
+        input.productId,
+        clienteId,
+        input.userId ?? null,
+        input.authorName.trim(),
+        input.contact?.trim() || null,
+        input.question.trim(),
+      ],
+    )) as { insertId: number };
+
+    return {
+      question_id: Number(inserted.insertId),
+      product_id: input.productId,
+      author_name: input.authorName.trim(),
+      question: input.question.trim(),
+      answer: null,
+      status: 'pendiente',
+      created_at: new Date().toISOString(),
+      answered_at: null,
     };
   }
 }

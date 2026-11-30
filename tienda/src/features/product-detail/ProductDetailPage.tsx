@@ -18,6 +18,7 @@ import { getMockProductDetail } from '../../shared/api/mock-data';
 import { useCart } from '../../shared/cart/CartContext';
 import { useWishlist } from '../../shared/cart/WishlistContext';
 import { ProductCard, money } from '../../shared/ui/molecules/ProductCard';
+import { ProductQuestionsSection } from './ProductQuestionsSection';
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams();
@@ -500,6 +501,9 @@ export function ProductDetailPage() {
             </table>
           </div>
         </div>
+
+        {/* Sección de Preguntas y Respuestas en Tiempo Real */}
+        <ProductQuestionsSection product={product} companyPhone={settings.company_phone} />
 
         {/* Productos Relacionados */}
         {relatedProducts.length > 0 && (

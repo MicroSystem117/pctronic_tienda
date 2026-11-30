@@ -100,6 +100,23 @@ export interface TrendingSearchTerm {
   readonly search_count: number;
 }
 
+export interface ProductQuestion {
+  readonly question_id: number;
+  readonly product_id: number;
+  readonly author_name: string;
+  readonly question: string;
+  readonly answer: string | null;
+  readonly status: 'pendiente' | 'respondida' | 'oculta';
+  readonly created_at: string;
+  readonly answered_at: string | null;
+}
+
+export interface CreateProductQuestionRequest {
+  readonly author_name: string;
+  readonly contact?: string | null;
+  readonly question: string;
+}
+
 export interface PaymentAccountsConfig {
   readonly pago_movil: {
     readonly enabled: boolean;

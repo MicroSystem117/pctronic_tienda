@@ -1,6 +1,7 @@
 import { NotFoundError } from '../../../shared/domain/app-error.js';
 import type {
   CatalogRepositoryPort,
+  CreateProductQuestionInput,
   StoreProductQuery,
 } from '../domain/catalog.repository.js';
 
@@ -25,5 +26,13 @@ export class CatalogService {
       throw new NotFoundError(`Producto '${slug}' no encontrado`);
     }
     return product;
+  }
+
+  listProductQuestions(productId: number) {
+    return this.catalogRepo.listProductQuestions(productId);
+  }
+
+  createProductQuestion(input: CreateProductQuestionInput) {
+    return this.catalogRepo.createProductQuestion(input);
   }
 }
