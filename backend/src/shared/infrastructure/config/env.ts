@@ -8,7 +8,7 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3100),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
-    CORS_TIENDA_ORIGIN: z.string().url().default('http://localhost:5173'),
+    CORS_TIENDA_ORIGIN: z.string().min(1).default('http://localhost:5173'),
 
     DB_HOST: z.string().min(1).default('127.0.0.1'),
     DB_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
@@ -24,8 +24,11 @@ const envSchema = z
     JWT_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     COOKIE_SECURE: z
       .enum(['true', 'false'])
-      .default('false')
-      .transform((v) => v === 'true'),
+      .optional()
+      .transform((v) => {
+        if (v !== undefined) return v === 'true';
+        return process.env.NODE_ENV === 'production';
+      }),
 
     IDEMPOTENCY_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),

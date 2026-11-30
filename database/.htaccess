@@ -1,0 +1,6 @@
+# Blindaje del directorio database
+Options -Indexes
+
+<FilesMatch "\.(sql|sqlite|log)$">
+    Require all denied
+</FilesMatch>

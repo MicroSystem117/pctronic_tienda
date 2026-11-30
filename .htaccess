@@ -1,0 +1,30 @@
+# ==============================================================================
+# PC TRONIC · Blindaje Perimetral y Seguridad Apache / LiteSpeed (VPS Ready)
+# ==============================================================================
+
+# 1. Deshabilitar listado de directorios
+Options -Indexes -MultiViews
+
+# 2. Protección de Archivos Sensibles y Variables de Entorno
+<FilesMatch "^(\.env|\.git|\.gitignore|composer\.|package\.json|tsconfig\.json|vitest\.)">
+    Require all denied
+</FilesMatch>
+
+# 3. Bloquear acceso directo a archivos de base de datos, código fuente y documentación
+<FilesMatch "\.(sql|sqlite|log|ts|tsx|sh|md)$">
+    Require all denied
+</FilesMatch>
+
+# 4. Bloquear carpetas internas de backend y base de datos si se sirve la raíz
+RewriteEngine On
+
+# Bloquear acceso a carpetas de código y base de datos
+RewriteRule ^(backend|database/migrations|database/seeds|docs|\.agents) - [F,L,NC]
+
+# 5. Cabeceras de Seguridad HTTP Fundamentales
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>

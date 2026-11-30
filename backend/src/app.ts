@@ -44,17 +44,29 @@ export function createApp(): express.Express {
   app.use(
     cors({
       origin: (requestOrigin, callback) => {
-        if (
-          !requestOrigin ||
-          requestOrigin === env.CORS_TIENDA_ORIGIN ||
-          requestOrigin.includes('localhost') ||
-          requestOrigin.includes('127.0.0.1') ||
-          requestOrigin.includes('192.168.') ||
-          requestOrigin.includes('100.')
-        ) {
+        // En llamadas del mismo host, proxies locales o herramientas de monitoreo/healthchecks
+        if (!requestOrigin) {
+          callback(null, true);
+          return;
+        }
+
+        const allowedList = env.CORS_TIENDA_ORIGIN
+          ? env.CORS_TIENDA_ORIGIN.split(',').map((o) => o.trim().replace(/\/$/, ''))
+          : [];
+        const normOrigin = requestOrigin.trim().replace(/\/$/, '');
+
+        const isExplicitAllowed = allowedList.includes(normOrigin);
+        const isDevLocal =
+          env.NODE_ENV !== 'production' &&
+          (normOrigin.includes('localhost') ||
+            normOrigin.includes('127.0.0.1') ||
+            normOrigin.includes('192.168.') ||
+            normOrigin.includes('100.'));
+
+        if (isExplicitAllowed || isDevLocal) {
           callback(null, true);
         } else {
-          callback(null, true);
+          callback(new Error(`Acceso bloqueado por política CORS: origen '${requestOrigin}' no autorizado`), false);
         }
       },
       credentials: true,

@@ -111,7 +111,21 @@ SQL;
     $pdo->exec($sql);
     addLog("Tabla `producto_preguntas` creada o verificada correctamente.", 'success');
 
-    // 4. Verificación de integridad
+    // 4. Índices de Alto Rendimiento para VPS (003_performance_indexes)
+    $indexQueries = [
+        "CREATE INDEX IF NOT EXISTS `idx_prod_estado_cat_precio` ON `productos` (`estado`, `categoria_id`, `precio_usd`)",
+        "CREATE INDEX IF NOT EXISTS `idx_prod_busqueda_codigo` ON `productos` (`codigo`, `estado`)",
+        "CREATE INDEX IF NOT EXISTS `idx_pedidos_estado_fecha` ON `pedidos` (`estado`, `created_at` DESC)",
+        "CREATE INDEX IF NOT EXISTS `idx_pedidos_cliente_estado` ON `pedidos` (`cliente_id`, `estado`)",
+        "CREATE INDEX IF NOT EXISTS `idx_pedidos_detalles_prod_ped` ON `pedidos_detalles` (`producto_id`, `pedido_id`)",
+    ];
+
+    foreach ($indexQueries as $idxSql) {
+        $pdo->exec($idxSql);
+    }
+    addLog("Índices de alto rendimiento (Catálogo, Stock y Pedidos) aplicados en MariaDB.", 'success');
+
+    // 5. Verificación de integridad
     $checkStmt = $pdo->query("SHOW TABLES LIKE 'producto_preguntas'");
     if ($checkStmt && $checkStmt->rowCount() > 0) {
         $countStmt = $pdo->query("SELECT COUNT(*) AS total FROM `producto_preguntas`");
