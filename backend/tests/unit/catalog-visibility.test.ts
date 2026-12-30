@@ -38,6 +38,7 @@ describe('Visibilidad de catálogo en tienda (activos y stock > 0)', () => {
     for (const sql of [...countQueries, ...selectQueries]) {
       expect(sql).toContain("p.estado = 'activo'");
       expect(sql).toContain('p.stock_actual > 0');
+      expect(sql).toContain('p.precio_usd > 0');
       expect(sql).toContain('GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0)) > 0');
     }
   });
@@ -52,6 +53,7 @@ describe('Visibilidad de catálogo en tienda (activos y stock > 0)', () => {
     const detailSql = String(querySpy.mock.calls[0]?.[0] ?? '');
     expect(detailSql).toContain("p.estado = 'activo'");
     expect(detailSql).toContain('p.stock_actual > 0');
+    expect(detailSql).toContain('p.precio_usd > 0');
     expect(detailSql).toContain('GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0)) > 0');
   });
 
@@ -64,6 +66,7 @@ describe('Visibilidad de catálogo en tienda (activos y stock > 0)', () => {
     const catSql = String(querySpy.mock.calls[0]?.[0] ?? '');
     expect(catSql).toContain("p.estado = 'activo'");
     expect(catSql).toContain('p.stock_actual > 0');
+    expect(catSql).toContain('p.precio_usd > 0');
     expect(catSql).toContain('pending_agg');
     expect(catSql).toContain('GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0)) > 0');
   });
