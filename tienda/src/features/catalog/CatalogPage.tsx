@@ -18,14 +18,12 @@ export function CatalogPage() {
   const categoria = params.get('categoria') ?? '';
   const q = params.get('q') ?? '';
   const sort = params.get('sort') ?? 'popular';
-  const inStockOnly = params.get('in_stock') === 'true';
   const selectedTalla = params.get('talla') ?? '';
   const selectedColor = params.get('color') ?? '';
 
   const qs = new URLSearchParams();
   if (categoria) qs.set('category_slug', categoria);
   if (q) qs.set('q', q);
-  if (inStockOnly) qs.set('in_stock', 'true');
   qs.set('sort', sort);
   qs.set('page_size', '48');
 
@@ -68,13 +66,12 @@ export function CatalogPage() {
 
   // Filtrado reactivo en cliente (incluyendo talla y color)
   const items = useMemo(() => {
-    let list = products.data;
+    let list = products.data.filter((p) => p.in_stock && p.stock_quantity > 0);
 
     if (products.isFallback) {
       list = list.filter(
         (p) =>
           (!categoria || categories.data.find((c) => c.slug === categoria)?.category_id === p.category_id) &&
-          (!inStockOnly || p.in_stock) &&
           (!q || `${p.name} ${p.sku} ${p.brand ?? ''} ${p.compatibility_or_model ?? ''}`.toLowerCase().includes(q.toLowerCase())),
       );
     }
@@ -92,9 +89,9 @@ export function CatalogPage() {
     }
 
     return list;
-  }, [products.data, products.isFallback, categoria, inStockOnly, q, categories.data, selectedTalla, selectedColor]);
+  }, [products.data, products.isFallback, categoria, q, categories.data, selectedTalla, selectedColor]);
 
-  const hasActiveFilters = Boolean(categoria || q || inStockOnly || selectedTalla || selectedColor);
+  const hasActiveFilters = Boolean(categoria || q || selectedTalla || selectedColor);
 
   return (
     <section className="section section--page">
@@ -126,18 +123,8 @@ export function CatalogPage() {
             </select>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', fontWeight: 600 }}>
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => update('in_stock', e.target.checked ? 'true' : '')}
-                style={{ width: 'auto' }}
-              />
-              Mostrar solo productos disponibles en stock
-            </label>
-
-            {hasActiveFilters && (
+          {hasActiveFilters && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
               <button
                 type="button"
                 className="btn btn--outline btn--sm"
@@ -146,8 +133,8 @@ export function CatalogPage() {
               >
                 <X size={14} /> Limpiar filtros
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Filtros de Talla y Color */}
           {(allTallas.length > 0 || allColores.length > 0) && (

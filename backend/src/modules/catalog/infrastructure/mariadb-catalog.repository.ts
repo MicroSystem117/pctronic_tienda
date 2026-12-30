@@ -56,6 +56,14 @@ interface StorePricingConfig {
   factorBrecha: number;
 }
 
+const AVAILABLE_STOCK_EXPR = 'GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0))';
+
+const STORE_VISIBLE_CONDITIONS: readonly string[] = [
+  "p.estado = 'activo'",
+  'p.stock_actual > 0',
+  `${AVAILABLE_STOCK_EXPR} > 0`,
+];
+
 const RESERVED_SUBQUERY = `LEFT JOIN (
   SELECT pd.producto_id, COALESCE(SUM(pd.cantidad), 0) AS reserved_qty
     FROM pedidos_detalles pd
@@ -85,9 +93,19 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
   async listStoreCategories(): Promise<readonly CategoryEntity[]> {
     const rows = (await dbPool.query(
       `SELECT c.id, c.nombre, c.descripcion, c.icono,
-              COUNT(p.id) AS active_products_count
+              COUNT(
+                CASE
+                  WHEN p.id IS NOT NULL
+                   AND ${AVAILABLE_STOCK_EXPR} > 0
+                  THEN p.id
+                END
+              ) AS active_products_count
          FROM categorias c
-         LEFT JOIN productos p ON p.categoria_id = c.id AND p.estado = 'activo'
+         LEFT JOIN productos p
+           ON p.categoria_id = c.id
+          AND p.estado = 'activo'
+          AND p.stock_actual > 0
+         ${RESERVED_SUBQUERY}
         WHERE c.estado = 'activo'
         GROUP BY c.id
         ORDER BY active_products_count DESC, c.id ASC`,
@@ -107,7 +125,7 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
   }
 
   async listStoreProducts(query: StoreProductQuery): Promise<PaginatedData<StoreProductSummary>> {
-    const conditions: string[] = ["p.estado = 'activo'"];
+    const conditions: string[] = [...STORE_VISIBLE_CONDITIONS];
     const params: unknown[] = [];
 
     if (query.q) {
@@ -131,9 +149,6 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
     const pricingConfig = await this.getPricingConfig();
     const priceMultiplier = pricingConfig.factorBrecha * (pricingConfig.casheaActive ? (1 + pricingConfig.recargoCashea / 100) : 1);
 
-    if (query.in_stock) {
-      conditions.push('GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0)) > 0');
-    }
     if (query.min_price !== undefined) {
       conditions.push('p.precio_usd >= ?');
       params.push(query.min_price / priceMultiplier);
@@ -145,8 +160,8 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
 
     const whereClause = conditions.join(' AND ');
     const orderByMap: Record<StoreProductQuery['sort'], string> = {
-      featured: '(GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0)) > 0) DESC, COALESCE(sales_agg.sold_count, 0) DESC, p.id DESC',
-      popular: '(GREATEST(0, p.stock_actual - COALESCE(pending_agg.reserved_qty, 0)) > 0) DESC, COALESCE(sales_agg.sold_count, 0) DESC, p.id DESC',
+      featured: `(${AVAILABLE_STOCK_EXPR} > 0) DESC, COALESCE(sales_agg.sold_count, 0) DESC, p.id DESC`,
+      popular: `(${AVAILABLE_STOCK_EXPR} > 0) DESC, COALESCE(sales_agg.sold_count, 0) DESC, p.id DESC`,
       bestsellers: 'COALESCE(sales_agg.sold_count, 0) DESC, p.stock_actual DESC, p.id DESC',
       most_searched: 'p.stock_actual DESC, p.id DESC',
       price_asc: 'p.precio_usd ASC, p.id DESC',
@@ -242,7 +257,7 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
 
     if (!matchedId) {
       const candidates = (await dbPool.query(
-        `SELECT id, codigo, nombre FROM productos WHERE estado = 'activo'`,
+        `SELECT id, codigo, nombre FROM productos WHERE estado = 'activo' AND stock_actual > 0`,
       )) as { id: number; codigo: string; nombre: string }[];
 
       const found = candidates.find(
@@ -266,7 +281,8 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
          LEFT JOIN categorias c ON c.id = p.categoria_id
          ${RESERVED_SUBQUERY}
          ${SOLD_SUBQUERY}
-        WHERE p.id = ? AND p.estado = 'activo'
+        WHERE p.id = ?
+          AND ${STORE_VISIBLE_CONDITIONS.join(' AND ')}
         LIMIT 1`,
       [matchedId],
     )) as SvaProductRow[];
