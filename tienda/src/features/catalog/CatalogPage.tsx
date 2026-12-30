@@ -66,7 +66,7 @@ export function CatalogPage() {
 
   // Filtrado reactivo en cliente (incluyendo talla y color)
   const items = useMemo(() => {
-    let list = products.data.filter((p) => p.in_stock && p.stock_quantity > 0);
+    let list = products.data.filter((p) => p.in_stock && p.stock_quantity > 0 && p.price > 0);
 
     if (products.isFallback) {
       list = list.filter(

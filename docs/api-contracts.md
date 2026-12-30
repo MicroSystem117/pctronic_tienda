@@ -92,11 +92,11 @@ Lee `banners_carrusel` (`activo = 1 ORDER BY orden ASC, id ASC`):
 ```
 
 ### 4.2 Categorías (`GET /api/v1/store/categories`)
-Lee `categorias` activas con conteo de productos activos y con stock disponible mayor a `0` (`estado = 'activo'` y `stock_actual - reservas_pendientes > 0`):
+Lee `categorias` activas con conteo de productos activos, con stock disponible mayor a `0` y precio mayor a `0` (`estado = 'activo'`, `stock_actual - reservas_pendientes > 0`, `precio_usd > 0`):
 - Item: `{ category_id, name, slug, subtitle, description, icon, image_url, display_order, active_products_count }`.
 
 ### 4.3 Catálogo (`GET /api/v1/store/products`)
-- Filtra siempre productos activos con stock disponible mayor a `0` (`estado = 'activo'` y `stock_actual - reservas_pendientes > 0`).
+- Filtra siempre productos activos con stock disponible mayor a `0` y precio mayor a `0` (`estado = 'activo'`, `stock_actual - reservas_pendientes > 0`, `precio_usd > 0`).
 - Query params: `q`, `category_slug`, `in_stock` (`true|false`, mantenido por compatibilidad hacia atrás), `min_price`, `max_price`, `sort` (`popular|bestsellers|most_searched|price_asc|price_desc|newest|rating_desc`), `page` (default `1`), `page_size` (default `12`, máx `48`).
 - Item: `{ product_id, sku, name, slug, category_id, category_name, brand, compatibility_or_model, short_description, price, compare_at_price, currency, stock_quantity, in_stock, rating_average, rating_count, thumbnail_url, is_featured, sold_count, search_count, popularity_score }`.
 - `pagination`: `{ page, page_size, total_items, total_pages }`.
@@ -106,7 +106,7 @@ Lee `categorias` activas con conteo de productos activos y con stock disponible 
 
 ### 4.5 Detalle de Producto (`GET /api/v1/store/products/:slug`)
 - Acepta `slug` (`nombre-slugificado`), `codigo` (SKU) o `id`.
-- Solo resuelve productos activos con stock disponible mayor a `0`; devuelve `404` si el producto está inactivo o en cero.
+- Solo resuelve productos activos con stock disponible mayor a `0` y precio mayor a `0`; devuelve `404` si el producto está inactivo, en cero o sin precio.
 - Incluye `description`, `images[]`, `variants[]` (desde `producto_variantes` si existen tallas/modelos/colores con stock y precio) y `specs`.
 
 ### 4.6 Configuración y Métodos de Pago (`GET /api/v1/store/settings`)

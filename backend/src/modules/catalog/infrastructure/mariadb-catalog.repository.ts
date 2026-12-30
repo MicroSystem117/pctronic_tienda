@@ -61,6 +61,7 @@ const AVAILABLE_STOCK_EXPR = 'GREATEST(0, p.stock_actual - COALESCE(pending_agg.
 const STORE_VISIBLE_CONDITIONS: readonly string[] = [
   "p.estado = 'activo'",
   'p.stock_actual > 0',
+  'p.precio_usd > 0',
   `${AVAILABLE_STOCK_EXPR} > 0`,
 ];
 
@@ -105,6 +106,7 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
            ON p.categoria_id = c.id
           AND p.estado = 'activo'
           AND p.stock_actual > 0
+          AND p.precio_usd > 0
          ${RESERVED_SUBQUERY}
         WHERE c.estado = 'activo'
         GROUP BY c.id
@@ -257,7 +259,7 @@ export class MariaDbCatalogRepository implements CatalogRepositoryPort {
 
     if (!matchedId) {
       const candidates = (await dbPool.query(
-        `SELECT id, codigo, nombre FROM productos WHERE estado = 'activo' AND stock_actual > 0`,
+        `SELECT id, codigo, nombre FROM productos WHERE estado = 'activo' AND stock_actual > 0 AND precio_usd > 0`,
       )) as { id: number; codigo: string; nombre: string }[];
 
       const found = candidates.find(
